@@ -119,7 +119,7 @@
   };
   const TEXT_WHY = {
     urgency: 'Scammers rush you so you act before you think.',
-    threat: 'Fear of losing your account is the #1 hook. Check by opening the official app yourself.',
+    threat: 'Fear of losing your account is a favorite hook. Check by opening the official app yourself.',
     credentials: 'Real services never ask for passwords, codes, PINs or seed phrases by message.',
     money: 'Unexpected prizes, refunds, fees and gift-card requests are classic fraud.',
     generic: 'Services you use know your name. "Dear customer" means a mass mailing.',
@@ -838,7 +838,7 @@
     return Object.assign({ mode: 'message' }, analyzeMessage(s));
   }
 
-  const api = { analyze, analyzeUrl, analyzeMessage, parseMessage, extractLinks, registrableDomain, toUnicodeHost, punycodeDecode, levenshtein, deconfuse, verdictFor, decodeEncodedWords, BRANDS };
+  const api = { analyze, analyzeUrl, normalizeUrlInput, analyzeMessage, parseMessage, extractLinks, registrableDomain, toUnicodeHost, punycodeDecode, levenshtein, deconfuse, verdictFor, decodeEncodedWords, BRANDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PhishLens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

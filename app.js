@@ -65,6 +65,8 @@
     const more = $('#more', out);
     if (more) more.addEventListener('click', () => { out.querySelectorAll('.why li[hidden]').forEach((li) => (li.hidden = false)); more.remove(); });
     $('#copy', out).addEventListener('click', () => copyText(reportText(r)));
+    out.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => startPreview(b.dataset.preview, b.closest('.lk').querySelector('.pv'), b)));
+    if (r.mode === 'url' && r.valid && r.host && !window.PHISHLENS_NO_AUTO_PREVIEW) startPreview(r.input, $('.pv', out));
     out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -106,7 +108,7 @@
     return `<span class="sub">${esc(uHost.slice(0, i))}</span><span class="reg">${esc(uReg)}</span>`;
   }
 
-  function linkHtml(l) {
+  function linkHtml(l, auto) {
     const v = l.verdict || P.verdictFor(l.score);
     const items = l.findings.filter((f) => f.weight > 0).slice(0, 5);
     return `<div class="lk ${v.level}">
@@ -116,7 +118,65 @@
       ${l.text && l.text !== l.input ? `<small>Shown as: “${esc(l.text.slice(0, 100))}”</small>` : ''}
       ${l.kind === 'form' ? '<small>This is where the email\'s form sends your data</small>' : ''}
       ${items.length ? `<ul>${items.map((f) => `<li><b>${esc(f.title)}.</b> ${esc(f.detail)}</li>`).join('')}</ul>` : ''}
+      ${l.host && !auto ? `<button class="btn pv-btn" data-preview="${esc(l.input)}">Live preview</button>` : ''}
+      <div class="pv"></div>
     </div>`;
+  }
+
+  // ---------- Safe live preview ----------
+  // The link is opened by a remote sandboxed browser (Microlink), never on the user's device.
+  // Only the link itself is sent; the message text stays local.
+  const PREVIEW_API = 'https://api.microlink.io/';
+  const previewCache = new Map();
+  async function startPreview(rawUrl, box, btn) {
+    if (!box) return;
+    if (btn) btn.remove();
+    let url;
+    try { url = new URL(P.normalizeUrlInput(rawUrl)).href; } catch (e) { return; }
+    if (!/^https?:/.test(url)) return;
+    box.innerHTML = `<div class="pv-frame loading"><div class="pv-bar"><i></i><i></i><i></i><span>${esc(url)}</span></div><div class="pv-shot"><div class="spin"></div><p>Opening the link in a remote sandbox…</p></div></div>${pvNote}`;
+    let data;
+    try {
+      data = previewCache.get(url) || await fetchPreview(url);
+      previewCache.set(url, data);
+    } catch (e) {
+      box.innerHTML = `<div class="pv-frame"><div class="pv-msg">${esc(e.message)}</div></div>${pvNote}`;
+      return;
+    }
+    const finalUrl = data.url || url;
+    let finalHost = '', startHost = '';
+    try { finalHost = new URL(finalUrl).hostname; startHost = new URL(url).hostname; } catch (e) { /* ignore */ }
+    const moved = finalHost && P.registrableDomain(finalHost) !== P.registrableDomain(startHost);
+    const fr = moved ? P.analyzeUrl(finalUrl) : null;
+    const shot = data.screenshot && data.screenshot.url;
+    box.innerHTML = `<div class="pv-frame">
+        <div class="pv-bar"><i></i><i></i><i></i><span class="dom">${domainHtml(finalHost || startHost, P.registrableDomain(finalHost || startHost))}</span></div>
+        <div class="pv-shot">${shot ? `<img src="${esc(shot)}" alt="Screenshot of ${esc(finalHost)}" loading="lazy">` : '<p>No screenshot available.</p>'}</div>
+      </div>
+      ${data.title ? `<p class="pv-title">Page title: “${esc(data.title)}”</p>` : ''}
+      ${moved ? `<div class="pv-redirect ${fr.verdict.level}"><b>Redirects to another site:</b> ${esc(startHost)} → <b>${esc(P.toUnicodeHost(finalHost))}</b><br>That site: <b style="color:var(--c)">${esc(fr.verdict.label)}</b> (risk ${fr.score})${fr.findings[0] ? '. ' + esc(fr.findings[0].title) + '.' : ''}</div>` : finalUrl !== url ? `<p class="pv-title">Final address: ${esc(finalUrl)}</p>` : ''}
+      ${pvNote}`;
+  }
+  const pvNote = '<p class="pv-note">🛡️ Opened in a remote sandbox browser, not on your device. Only the link was sent; your message stays private. Never type passwords into a page you are unsure about.</p>';
+
+  async function fetchPreview(url) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(`${PREVIEW_API}?url=${encodeURIComponent(url)}&screenshot=true&viewport.width=1280&viewport.height=800`, { signal: ctrl.signal });
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'The page took too long to load. Slow or broken sites are common for phishing.' : 'Preview service is not reachable right now (check your internet connection).');
+    } finally { clearTimeout(t); }
+    let json = {};
+    try { json = await res.json(); } catch (e) { /* ignore */ }
+    if (res.status === 429) throw new Error('Daily free preview limit reached (a few per day). The checks above still work.');
+    if (json.status !== 'success') {
+      const code = String(json.code || '');
+      if (/ENOTFOUND|EINVALURL|DNS|ECONNREFUSED|EHOSTUNREACH/i.test(code + json.message)) throw new Error('The site doesn\'t exist or is offline. Phishing sites are often taken down within hours, but the link is still dangerous if it comes back.');
+      throw new Error('Could not open this page' + (json.message ? ': ' + json.message : '.'));
+    }
+    return json.data || {};
   }
 
   const ownerHint = '<p class="hint">Read an address from right to left. Only the <b>bold part</b> shows who owns the site; anyone can put anything before it.</p>';
@@ -124,13 +184,13 @@
   function renderUrl(r) {
     if (!r.valid) return '<p class="hint">That doesn\'t look like a link or a message.</p>';
     return verdictHtml(r) + whyHtml(r.findings) + todoHtml(r)
-      + `<details open><summary>Link breakdown</summary><div>${ownerHint}${linkHtml(r)}</div></details>`
+      + `<details open><summary>Link breakdown & live preview</summary><div>${ownerHint}${linkHtml(r, true)}</div></details>`
       + '<div class="actions"><button id="copy" class="btn">Copy report</button></div>';
   }
 
   function renderMessage(r) {
     let html = verdictHtml(r) + whyHtml(r.findings) + todoHtml(r);
-    if (r.links.length) html += `<details${r.links.some((l) => l.score >= 20) ? ' open' : ''}><summary>Links (${r.links.length})</summary><div>${ownerHint}${r.links.map(linkHtml).join('')}</div></details>`;
+    if (r.links.length) html += `<details${r.links.some((l) => l.score >= 20) ? ' open' : ''}><summary>Links (${r.links.length})</summary><div>${ownerHint}${r.links.map((l) => linkHtml(l)).join('')}</div></details>`;
     html += `<details><summary>Message with red flags marked</summary><div><pre class="msg">${highlight(r)}</pre></div></details>`;
     const rows = [];
     if (r.from) rows.push(['From', (r.from.name ? r.from.name + ' ' : '') + '<' + r.from.email + '>']);

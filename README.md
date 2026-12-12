@@ -10,7 +10,7 @@ Built for **SourceHacks V1** (Dec 11–12, 2026).
 
 ## Why
 
-Phishing is still the #1 way accounts get stolen, and the people most often hit are the least technical: students, parents, grandparents. Most "is this safe?" checkers either:
+Phishing is one of the most common ways accounts get stolen, and the people most often hit are the least technical: students, parents, grandparents. Most "is this safe?" checkers either:
 
 - give a bare **score with no explanation**, so you learn nothing, or
 - make you **upload the email to someone's server**, along with your name, address and account details.
@@ -26,6 +26,7 @@ Paste anything: a bare link, an SMS, a Telegram/Discord message, or a full email
 - **Why**: each red flag in one plain sentence
 - **What to do**: concrete next steps based on what was found ("already entered a password? change it…", "never install AnyDesk at a caller's request…")
 - Collapsible details: **link breakdown** (the real owner of every address in bold), the **message with red flags marked**, sender checks and attachments
+- **Live preview** of any link: a remote sandbox browser (Microlink) opens it and PhishLens shows a screenshot, the final address after redirects and a verdict on that address. The page never runs on your computer, and only the link is sent; message text never leaves the browser
 - **Copy report** to send to a friend, parent or IT team
 
 ### Spot the Phish (quiz)
@@ -60,6 +61,7 @@ input ──► auto-detect (link / message)
 - `samples.js`: demo and quiz messages (English + Russian)
 - `app.js`, `index.html`, `style.css`: the UI
 - `tests/`: Node test suite
+- `demo/record_demo.py`: records the demo video automatically (Playwright + ffmpeg)
 
 ## Run locally
 
@@ -86,7 +88,7 @@ It's a static site. On Vercel: *New Project → import the repo → Deploy* (no 
 
 - Heuristics can be fooled; a clean score is not a guarantee. When in doubt, open the official app or website yourself.
 - The brand list is curated (about 45 commonly impersonated brands).
-- PhishLens doesn't visit links, so it can't see where a shortener finally redirects. That's by design, for privacy and safety.
+- The analysis itself never visits links. Live preview is opt-in per link (automatic for a single pasted link) and uses Microlink's free endpoint, which allows only a few previews per day per visitor (no API key, so nothing secret is shipped in the page).
 
 ## Roadmap
 
