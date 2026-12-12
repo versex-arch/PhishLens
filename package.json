@@ -1,0 +1,7 @@
+{
+  "name": "phishlens",
+  "version": "1.0.0",
+  "description": "Explainable, privacy-first phishing analyzer that runs entirely in the browser",
+  "scripts": { "test": "node --test tests/analyzer.test.js" },
+  "license": "MIT"
+}
