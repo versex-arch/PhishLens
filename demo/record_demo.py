@@ -97,6 +97,7 @@ OVERLAY_JS = r"""
       if (c.classList.contains('on')) { c.classList.remove('on'); setTimeout(() => { c.innerHTML = html; c.classList.add('on'); }, 300); }
       else { c.innerHTML = html; c.classList.add('on'); } },
     card(html) { const k = document.getElementById('dm-card'); if (!html) { k.classList.remove('on'); return; }
+      this.move(-80, -80);
       k.innerHTML = '<div class="in">' + html + '</div>'; k.classList.add('on'); },
     zoom(sel, s) { const m = document.querySelector('main'); const el = document.querySelector(sel);
       if (!m) return; if (!el || !s || s === 1) { m.style.transform = ''; return; }
@@ -247,10 +248,12 @@ async def run(args):
         rec = Recorder(page, tmp)
 
         # ---------- Intro ----------
-        await d.js("h => __demo.card(h)", f'<h1>{LOGO} PhishLens</h1><p>See through phishing.</p>')
-        await d.wait(0.5)
+        await d.js("() => { document.getElementById('dm-card').style.transition = 'none'; __demo.card(' '); }")
+        await d.wait(0.3)
         await rec.start()
-        await d.wait(3.0)
+        await d.wait(0.4)
+        await d.js("() => { document.getElementById('dm-card').style.transition = ''; }")
+        await d.card(f'<h1>{LOGO} PhishLens</h1><p>See through phishing.</p>', 3.4)
         await d.card('<h2>Phishing is one of the most common ways<br>accounts get <span class="red">stolen</span>.</h2>'
                      '<p>Most checkers give you a score. <span class="acc">PhishLens tells you why.</span></p>', 4.5)
         await d.hide_card()
