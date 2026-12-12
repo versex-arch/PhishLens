@@ -4,7 +4,7 @@
 
 Built for **SourceHacks V1** (Dec 11–12, 2026).
 
-**Live demo:** https://phishlens.vercel.app <!-- replace with your Vercel URL -->
+**Live demo:** https://phishlens-ruby.vercel.app
 
 ---
 
